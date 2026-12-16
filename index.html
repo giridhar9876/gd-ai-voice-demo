@@ -1,0 +1,255 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GD Consultancy | AI Voice Assistant</title>
+<style>
+:root{--navy:#10213d;--blue:#2563eb;--gold:#f5bd4f}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5fb;color:var(--navy);
+font-family:Arial,"Noto Sans Telugu",sans-serif}
+header{background:var(--navy);color:white;padding:22px 16px;text-align:center}
+.logo{font-size:27px;font-weight:800;letter-spacing:1px}
+.logo span{color:var(--gold)}
+header p{margin:8px 0 0;color:#d7e0f3;font-size:14px}
+main{max-width:620px;margin:25px auto;padding:0 14px}
+.card{background:white;border-radius:20px;padding:22px;
+box-shadow:0 8px 30px #10213d12;margin-bottom:16px}
+h2{font-size:20px;margin:0 0 10px}
+.muted{color:#68758b;font-size:14px;line-height:1.6}
+select,input,button{font:inherit}
+select,input{width:100%;padding:13px;border:1px solid #d6deeb;
+border-radius:10px;background:white;margin:6px 0 12px}
+button{border:0;border-radius:12px;padding:13px 16px;
+cursor:pointer;font-weight:700}
+.primary{background:var(--blue);color:white}
+.secondary{background:#eaf0ff;color:var(--blue)}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.actions button{flex:1}
+#status{font-size:13px;color:#68758b;margin-top:12px}
+#chat{height:210px;overflow-y:auto;background:#f6f8fc;
+border-radius:12px;padding:12px;margin:14px 0}
+.msg{padding:10px 12px;border-radius:12px;margin:8px 0;
+max-width:92%;font-size:14px;line-height:1.6;white-space:pre-wrap}
+.bot{background:#e7edff}
+.user{background:#dff7e9;margin-left:auto}
+label{font-size:13px;font-weight:700}
+footer{text-align:center;color:#758198;font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">GD <span>CONSULTANCY</span></div>
+  <p>AI Voice Assistant · Career Guidance & Admissions</p>
+</header>
+
+<main>
+<section class="card">
+  <h2>Namaste! Welcome to GD Consultancy</h2>
+  <p class="muted">Ask about B.Tech, BBA, MBA, admissions and career guidance. మాట్లాడండి తెలుగులో లేదా English లో!</p>
+  <label for="language">Choose your language</label>
+  <select id="language">
+    <option value="te-IN">తెలుగు (Telugu)</option>
+    <option value="en-IN">English</option>
+  </select>
+  <div id="chat" aria-live="polite"></div>
+  <label for="question">Type your question</label>
+  <input id="question" placeholder="మీకు ఏ course గురించి తెలుసుకోవాలి?">
+  <div class="actions">
+    <button class="primary" id="send">Send message</button>
+    <button class="secondary" id="mic">🎙 Speak</button>
+  </div>
+  <div class="actions" style="margin-top:10px">
+    <button class="secondary" id="repeat">🔊 Speak reply</button>
+    <button class="secondary" id="stop">■ Stop voice</button>
+  </div>
+  <div id="status">Ready to help · సిద్ధంగా ఉన్నాను</div>
+</section>
+
+<section class="card">
+  <h2>Student Enquiry</h2>
+  <p class="muted">Share your details to request a callback from GD Consultancy.</p>
+  <form id="leadForm">
+    <label for="name">Student name</label>
+    <input id="name" required maxlength="80" placeholder="Your name">
+    <label for="course">Interested course</label>
+    <select id="course" required>
+      <option value="">Select course</option>
+      <option>B.Tech</option>
+      <option>BBA</option>
+      <option>MBA</option>
+      <option>Career Guidance</option>
+      <option>Other</option>
+    </select>
+    <label for="phone">Phone number (optional)</label>
+    <input id="phone" type="tel" maxlength="20" placeholder="Your phone number">
+    <button class="primary" type="submit" style="width:100%">
+      Save enquiry on this device
+    </button>
+  </form>
+  <p id="leadStatus" class="muted" aria-live="polite"></p>
+  <p class="muted">Demo only: enquiries are not yet sent to Google Sheets.</p>
+</section>
+</main>
+<footer>GD Consultancy · Your education, your future.</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const chat = $("chat");
+let lastReply = "";
+let recognition = null;
+
+function addMessage(text, who) {
+  const div = document.createElement("div");
+  div.className = "msg " + who;
+  div.textContent = text;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) {
+    $("status").textContent = "Speech output is not supported in this browser.";
+    return;
+  }
+  speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = $("language").value;
+  utterance.rate = 0.92;
+  speechSynthesis.speak(utterance);
+}
+
+function answerQuestion(raw) {
+  const q = raw.toLowerCase();
+  const telugu = $("language").value === "te-IN";
+  let reply;
+
+  if (/hello|hi\b|namaste|నమస్కార/.test(q)) {
+    reply = telugu
+      ? "నమస్కారం! GD Consultancy కి స్వాగతం. మీకు ఏ కోర్సు గురించి సమాచారం కావాలి?"
+      : "Hello! Welcome to GD Consultancy. Which course are you interested in?";
+  } else if (/b\.?\s*tech|బిటెక్|ఇంజనీరింగ్/.test(q)) {
+    reply = telugu
+      ? "B.Tech అడ్మిషన్లు, కాలేజీ ఎంపిక మరియు కెరీర్ గైడెన్స్ గురించి మా కన్సల్టెన్సీని సంప్రదించండి. మీకు ఏ ప్రాంతంలో కాలేజీ కావాలి?"
+      : "GD Consultancy can guide you on B.Tech admissions, college selection and career planning. Which location do you prefer?";
+  } else if (/\bbba\b/.test(q)) {
+    reply = telugu
+      ? "BBA కోర్సు ఎంపిక మరియు అడ్మిషన్లపై మేము మీకు గైడెన్స్ అందించగలం. మీకు ఏ ప్రాంతంలో చదవాలని ఉంది?"
+      : "We can guide you on BBA course selection and admissions. Which location do you prefer?";
+  } else if (/\bmba\b/.test(q)) {
+    reply = telugu
+      ? "MBA కోర్సు ఎంపిక మరియు అడ్మిషన్లపై గైడెన్స్ కోసం మీ వివరాలను enquiry form లో ఇవ్వండి."
+      : "For MBA course selection and admission guidance, please fill in the student enquiry form.";
+  } else if (/fee|fees|ఫీజు|ఖర్చు/.test(q)) {
+    reply = telugu
+      ? "ఫీజులు కాలేజీ మరియు కోర్సును బట్టి మారుతాయి. ఖచ్చితమైన వివరాల కోసం మా counsellor తో మాట్లాడండి."
+      : "Fees vary by college and course. Please speak with a counsellor for verified details.";
+  } else if (/contact|call|ఫోన్|సంప్రదించ/.test(q)) {
+    reply = telugu
+      ? "దయచేసి మీ వివరాలను enquiry form లో ఇవ్వండి. మా టీమ్ callback కోసం మీ అభ్యర్థనను పరిశీలిస్తుంది."
+      : "Please submit the enquiry form to request a callback from our team.";
+  } else if (/career|job|కెరీర్|ఉద్యోగ/.test(q)) {
+    reply = telugu
+      ? "మీ విద్యార్హతలు మరియు ఆసక్తులకు అనుగుణంగా కెరీర్ గైడెన్స్ కోసం enquiry form నింపండి."
+      : "Fill in the enquiry form to request career guidance based on your education and interests.";
+  } else {
+    reply = telugu
+      ? "మీ ప్రశ్నకు ఖచ్చితమైన సమాధానం ఇవ్వడానికి మా counsellor సహాయం అవసరం కావచ్చు. దయచేసి మీ ఆసక్తి ఉన్న కోర్సును చెప్పండి లేదా enquiry form నింపండి."
+      : "A counsellor may need to confirm that information. Please tell me your preferred course or submit the enquiry form.";
+  }
+
+  lastReply = reply;
+  addMessage(reply, "bot");
+  speak(reply);
+}
+
+$("send").addEventListener("click", () => {
+  const q = $("question").value.trim();
+  if (!q) return;
+  addMessage(q, "user");
+  $("question").value = "";
+  answerQuestion(q);
+});
+
+$("question").addEventListener("keydown", e => {
+  if (e.key === "Enter") $("send").click();
+});
+
+$("mic").addEventListener("click", () => {
+  const SpeechRecognition = window.SpeechRecognition ||
+                            window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    $("status").textContent =
+      "Speech recognition is unavailable. Try a supported browser or type your question.";
+    return;
+  }
+  if (recognition) recognition.abort();
+  recognition = new SpeechRecognition();
+  recognition.lang = $("language").value;
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+  recognition.onstart = () => $("status").textContent = "Listening...";
+  recognition.onresult = event => {
+    const text = event.results[0][0].transcript;
+    $("question").value = text;
+    $("status").textContent = "Heard: " + text;
+    $("send").click();
+  };
+  recognition.onerror = event => {
+    $("status").textContent = "Microphone issue: " + event.error +
+      ". Check browser permissions or type instead.";
+  };
+  recognition.onend = () => {
+    if ($("status").textContent === "Listening...")
+      $("status").textContent = "Ready.";
+  };
+  try { recognition.start(); }
+  catch (e) { $("status").textContent = "Please try the microphone again."; }
+});
+
+$("repeat").addEventListener("click", () => {
+  if (lastReply) speak(lastReply);
+  else $("status").textContent = "Ask a question first.";
+});
+
+$("stop").addEventListener("click", () => {
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  if (recognition) recognition.abort();
+  $("status").textContent = "Voice stopped.";
+});
+
+$("language").addEventListener("change", () => {
+  lastReply = "";
+  $("status").textContent = "Language changed. Select Speak to ask a question.";
+});
+
+$("leadForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const lead = {
+    name: $("name").value.trim(),
+    course: $("course").value,
+    phone: $("phone").value.trim(),
+    savedAt: new Date().toISOString()
+  };
+  try {
+    const leads = JSON.parse(localStorage.getItem("gdDemoLeads") || "[]");
+    leads.push(lead);
+    localStorage.setItem("gdDemoLeads", JSON.stringify(leads));
+    $("leadStatus").textContent =
+      "Demo enquiry saved in this browser only. Google Sheets is not connected yet.";
+    e.target.reset();
+  } catch (err) {
+    $("leadStatus").textContent =
+      "Could not save locally. Please check browser storage settings.";
+  }
+});
+
+addMessage(
+  "నమస్కారం! Welcome to GD Consultancy. అడగండి / Ask me about B.Tech, BBA, MBA or career guidance.",
+  "bot"
+);
+</script>
+</body>
+</html>
